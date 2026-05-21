@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>英语单词飞花令（班级淘汰赛版）</title>
+<style>
+*{box-sizing:border-box;font-family:Microsoft YaHei,sans-serif}
+body{background:#f0f7ff;margin:0;padding:20px}
+.container{max-width:1100px;margin:0 auto;background:#fff;padding:25px;border-radius:16px;box-shadow:0 0 15px rgba(0,0,0,0.08)}
+.title{text-align:center;color:#1e40af;font-size:28px;margin-bottom:10px}
+.mode-bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+.mode-btn{padding:12px 20px;font-size:16px;border:none;border-radius:10px;background:#3b82f6;color:white;cursor:pointer}
+.mode-btn.active{background:#1d4ed8}
+.game-box{text-align:center;margin:30px 0}
+.theme-text{font-size:26px;font-weight:bold;color:#dc2626;margin:15px 0}
+.time-text{font-size:24px;color:#f59e0b;font-weight:bold;margin:10px 0;transition:all 0.3s}
+.time-text.warn{color:#ef4444;animation:warnFlash 0.6s infinite alternate}
+@keyframes warnFlash{from{opacity:1}to{opacity:0.6}}
+
+.input-row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:20px 0}
+input{padding:12px 15px;font-size:16px;width:260px;border-radius:8px;border:1px solid #ccc}
+.btn-submit{padding:12px 18px;font-size:16px;border-radius:8px;border:none;background:#16a34a;color:white;cursor:pointer}
+.btn-next{background:#64748b}
+.btn-pause{background:#ea580c}
+.btn-resume{background:#0284c7}
+.btn-reset{background:#dc2626}
+.btn-toggle-tip{background:#7c3aed}
+.btn-start{background:#2563eb;font-weight:bold}
+.btn-kick{background:#ef4444;font-weight:bold}
+
+.search-box{max-width:700px;margin:30px auto;text-align:center}
+.search-title{font-size:18px;color:#334315;margin-bottom:10px}
+#wordResult{margin-top:12px;padding:15px;background:#f1f5fe;border-radius:10px;min-height:70px;text-align:left;white-space:pre-wrap}
+
+.theme-tip{
+  margin:15px auto;
+  padding:12px 18px;
+  background:#e0f2fe;
+  border-radius:10px;
+  max-width:700px;
+  text-align:center;
+  font-size:16px;
+  color:#0c4a6e;
+  line-height:1.6;
+  transition:all 0.3s;
+}
+
+.teams{display:grid;grid-template-columns:repeat(5,1fr);gap:15px;margin-top:30px}
+.team-card{
+  background:#f8fafc;
+  padding:20px;
+  border-radius:12px;
+  text-align:center;
+  border:2px solid transparent;
+  transition:0.3s;
+}
+.team-card h3{margin:0;color:#1e293b}
+.team-score{font-size:28px;font-weight:bold;color:#0f172a;margin-top:10px}
+
+/* 淘汰样式 */
+.team-card.eliminated {
+  background:#fee2e2;
+  border-color:#f87171;
+  opacity:0.7;
+}
+.team-card.alive {
+  background:#f0fdf4;
+  border-color:#4ade80;
+}
+
+.log-box{margin-top:30px;background:#f8fafc;padding:18px;border-radius:12px;max-height:240px;overflow-y:auto}
+.log-right{color:#16a34a;font-weight:bold}
+.log-wrong{color:#dc2626;font-weight:bold}
+.log-normal{color:#333}
+.log-win{color:#f59e0b;font-size:18px;font-weight:bold; text-align:center; margin:10px 0;}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="title">英语单词飞花令 · 班级淘汰赛</div>
+
+  <div class="mode-bar">
+    <button class="mode-btn" id="m1">字母飞花令</button>
+    <button class="mode-btn" id="m2">主题飞花令</button>
+    <button class="mode-btn" id="m3">尾首接龙</button>
+    <button class="mode-btn" id="m4">快速查词模式</button>
+  </div>
+
+  <div class="game-box">
+    <div class="theme-text" id="showTopic">请选择游戏模式</div>
+    
+    <button class="btn-submit btn-toggle-tip" onclick="toggleThemeTip()">📖 显示/隐藏 主题单词表</button>
+    <button class="btn-submit btn-start" onclick="startGame()">▶ 点击开始游戏（启动倒计时）</button>
+    <button class="btn-submit btn-kick" onclick="eliminateCurrentTeam()">❌ 淘汰当前组</button>
+    
+    <div id="themeTip" class="theme-tip">主题提示词会在这里显示</div>
+    <div class="time-text" id="showTime">倒计时：20</div>
+
+    <div class="input-row">
+      <input type="text" id="inputWord" placeholder="输入单词">
+      <button class="btn-submit" onclick="submitWord()">提交单词</button>
+      <button class="btn-submit btn-next" onclick="nextTeam()">跳过 / 下一组</button>
+      <button class="btn-submit btn-pause" onclick="pauseTimer()">⏸ 暂停</button>
+      <button class="btn-submit btn-resume" onclick="resumeTimer()">▶ 继续</button>
+      <button class="btn-submit btn-reset" onclick="resetGame()">🔄 重置游戏</button>
+    </div>
+
+    <div class="search-box">
+      <div class="search-title">🔍 快速查词：输入2个字母查单词（如：st / ap / cr）</div>
+      <div class="input-row">
+        <input type="text" id="searchInput" placeholder="输入2个字母">
+        <button class="btn-submit" onclick="searchWords()">查找单词</button>
+      </div>
+      <div id="wordResult">单词列表将显示在这里</div>
+    </div>
+  </div>
+
+  <div class="teams" id="teamList">
+    <div class="team-card" data-team="0"><h3>第1组</h3><div class="team-score" id="score1">0</div></div>
+    <div class="team-card" data-team="1"><h3>第2组</h3><div class="team-score" id="score2">0</div></div>
+    <div class="team-card" data-team="2"><h3>第3组</h3><div class="team-score" id="score3">0</div></div>
+    <div class="team-card" data-team="3"><h3>第4组</h3><div class="team-score" id="score4">0</div></div>
+    <div class="team-card" data-team="4"><h3>第5组</h3><div class="team-score" id="score5">0</div></div>
+  </div>
+
+  <div class="log-box" id="log"></div>
+</div>
+
+<script>
+let scores = [0,0,0,0,0];
+let currentTeam = 0;
+let usedWords = new Set();
+let gameMode = 0;
+let currentLetter = '';
+let currentTheme = '';
+let lastWordEnd = '';
+let timeLeft = 20;
+let timer;
+let isPaused = false;
+let tipVisible = true;
+let hasStarted = false;
+
+// 淘汰赛新增
+let eliminated = [false, false, false, false, false]; // 是否被淘汰
+
+const wordBank = [
+"apple","apply","apart","aware","alive","angry","audio","avoid","bread","break","brush","brown","board","boost","bottle",
+"cake","carry","catch","chair","cheap","chase","cheer","chess","clean","clear","climb","close","count","cream","crash",
+"dance","danger","dark","date","decide","deep","delay","dinner","direct","dirty","discover","dress","drink","drive","drop",
+"early","earth","easy","edge","educate","egg","eight","eleven","empty","end","engine","enjoy","enter","equal","error",
+"face","fact","fall","family","fast","fat","fault","fear","feed","feel","fetch","few","field","fight","fill","find","fire",
+"fish","fit","five","fix","flight","floor","flower","fly","food","foot","force","forest","forget","form","forty","forward",
+"found","four","free","fresh","friend","from","front","fruit","full","fun","funny","future","game","garden","gas","general",
+"gentle","get","gift","girl","give","glass","go","goat","gold","good","grade","grand","grass","great","green","ground",
+"group","grow","hair","half","hand","hang","happy","hard","hat","hate","have","head","hear","help","hen","her","here","hide",
+"high","hill","him","his","history","hit","hold","home","hope","horse","hospital","hot","hotel","house","how","hundred",
+"hungry","hurry","ice","idea","if","ill","image","in","increase","inside","into","is","it","its","jacket","job","join",
+"juice","jump","keep","key","kid","kill","kind","kitchen","knee","knife","know","ladder","lady","lake","lamp","land","large",
+"last","late","laugh","law","lay","lead","leaf","learn","leave","leg","lend","lesson","letter","library","lie","life","light",
+"like","line","list","listen","little","live","lock","long","look","lose","lot","love","low","machine","magic","magnet",
+"mail","main","make","man","many","map","mark","market","match","matter","may","me","meal","mean","meet","member","middle",
+"milk","mind","minute","miss","mix","model","modern","money","month","moon","more","morning","mother","mouse","mouth","move",
+"much","music","must","my","name","nation","near","necessary","neck","need","never","new","news","next","night","nine","no",
+"noise","none","nor","north","nose","not","now","nurse","ocean","of","off","offer","office","often","oil","old","on","once",
+"one","only","open","or","orange","order","other","our","out","over","own","page","pain","paint","pair","palace","pale",
+"paper","parent","park","part","pass","past","pay","peace","pen","pencil","people","perfect","period","person","phone",
+"physical","piano","picture","piece","pig","pile","pilot","pin","pink","pipe","pizza","place","plan","plane","plant","plate",
+"play","please","plus","pocket","point","police","pool","poor","popular","population","pork","port","position","possible",
+"post","potato","pound","pour","power","present","price","pride","primary","print","private","prize","problem","produce",
+"program","project","promise","protect","proud","provide","public","pull","pupil","pure","push","put","quarter","queen",
+"question","quick","quiet","quite","race","radio","rail","rain","raise","range","rat","rate","rather","reach","read","ready",
+"real","reason","receive","record","red","remember","report","rest","rice","rich","ride","right","ring","rise","river","road",
+"rock","room","round","row","rubber","rule","ruler","run","rush","sad","safe","salad","salt","same","sand","save","say","scale",
+"school","science","score","sea","season","second","see","seed","seek","seem","sell","send","sense","sentence","separate",
+"serious","serve","seven","several","share","she","sheet","shelf","shell","shine","ship","shirt","shoe","shoot","shop","short",
+"should","show","side","sign","silver","simple","since","sing","sister","sit","site","size","skill","skin","sky","sleep",
+"slight","slow","small","smell","smile","smoke","snow","so","soap","social","sock","soft","soil","solar","son","song","soon",
+"sort","sound","south","space","speak","special","spell","spend","spoon","sport","spread","spring","square","stage","stairs",
+"stand","star","start","state","stay","steal","step","stick","still","stop","store","storm","story","stove","straight",
+"strange","street","strong","student","study","subject","succeed","success","such","sudden","sugar","suggest","suit","summer",
+"sun","sunny","super","supper","sure","surface","surprise","sweep","sweet","swim","switch","sword","symbol","system","table",
+"tail","take","talk","tall","tape","task","taste","taxi","tea","teach","telephone","television","tell","temperature","ten",
+"tent","term","test","than","thank","that","the","their","them","themselves","then","there","these","they","thick","thin",
+"thing","think","third","this","those","three","through","throw","thumb","thus","ticket","tie","tiger","time","tin","tiny",
+"tip","tire","to","today","toe","together","tomato","tomorrow","tonight","too","tooth","top","topic","touch","toward","town",
+"toy","track","trade","traffic","train","tree","trip","trouble","truck","true","trust","try","tube","Tuesday","turn","tv",
+"twice","two","type","ugly","uncle","under","unit","until","up","us","use","usual","usually","value","various","vegetable",
+"verb","very","visit","voice","vote","voyage","wait","walk","wall","want","war","warm","wash","waste","watch","water","wave",
+"way","we","weak","wealth","wear","weather","week","weigh","welcome","well","west","wet","whale","what","wheat","wheel",
+"when","where","whether","which","while","white","who","why","wide","wife","wild","will","win","wind","window","wine",
+"winter","wire","wise","wish","with","woman","wood","word","work","world","worry","worth","would","wrap","write","writer",
+"wrong","yard","year","yellow","yes","yesterday","yet","you","young","your","yourself","youth","zoo"
+];
+
+const themeWords = {
+  family: ["family","father","mother","dad","mom","parents","son","daughter","brother","sister","grandpa","grandma","uncle","aunt","cousin","baby","child","children","kid","home","house","love","happy","cook","clean"],
+  food: ["rice","noodle","bread","milk","water","tea","coffee","egg","meat","beef","pork","chicken","fish","tofu","soup","cake","cookie","candy","ice cream","salad","hamburger","sandwich","dumpling"],
+  animal: ["dog","cat","bird","fish","rabbit","duck","chicken","sheep","pig","cow","horse","monkey","panda","tiger","lion","elephant","bear","wolf","zebra","giraffe","mouse","frog","bee","butterfly"],
+  color: ["red","blue","yellow","green","black","white","pink","purple","orange","brown","gray","gold","silver"],
+  sport: ["run","jump","swim","play","football","basketball","ping-pong","tennis","volleyball","race","dance","skate","climb","throw","catch"],
+  clothes: ["shirt","T-shirt","skirt","pants","shorts","dress","coat","jacket","sweater","shoe","sock","hat","cap","gloves","scarf"],
+  school: ["school","class","teacher","student","book","pen","pencil","bag","desk","chair","board","map","picture","read","write","draw","learn"],
+  fruit: ["apple","banana","orange","pear","grape","mango","peach","watermelon","strawberry","pineapple","lemon","cherry"],
+  weather: ["sun","rain","snow","wind","cloud","hot","cold","warm","cool","sunny","rainy","snowy","windy","cloudy"],
+  number: ["one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","twenty","thirty","hundred"],
+  body: ["head","hair","eye","ear","nose","mouth","tooth","face","hand","arm","leg","foot","finger","body"],
+  job: ["teacher","student","doctor","nurse","driver","worker","farmer","cook","policeman","fireman","singer","dancer","writer"]
+};
+
+const themes = ["food","animal","color","sport","clothes","family","school","fruit","weather","number","body","job"];
+const letters = "abcdefghijklmnopqrstuvwxyz".split('');
+
+// 刷新小组样式（存活/淘汰）
+function refreshTeamStatus() {
+  let cards = document.querySelectorAll(".team-card");
+  cards.forEach(card => {
+    let t = parseInt(card.dataset.team);
+    card.classList.remove("eliminated", "alive");
+    if (eliminated[t]) {
+      card.classList.add("eliminated");
+    } else {
+      card.classList.add("alive");
+    }
+  });
+}
+
+// 检查是否只剩最后一组
+function checkWinner() {
+  let aliveTeams = eliminated.filter(e => !e);
+  if (aliveTeams.length === 1) {
+    let winTeam = eliminated.findIndex(e => !e);
+    clearInterval(timer);
+    isPaused = true;
+    addLog(`🏆 恭喜 第${winTeam+1}组 获得最终胜利！`, "win");
+    return true;
+  }
+  return false;
+}
+
+// 淘汰当前组
+function eliminateCurrentTeam() {
+  if (!hasStarted || gameMode === 0) return;
+  if (eliminated[currentTeam]) return;
+
+  eliminated[currentTeam] = true;
+  addLog(`❌ 第${currentTeam+1}组 已淘汰！`, "wrong");
+  refreshTeamStatus();
+
+  if (checkWinner()) return;
+
+  nextTeam();
+}
+
+// 跳过/下一组（自动跳过已淘汰）
+function nextTeam() {
+  if (!hasStarted || isPaused) return;
+  if (checkWinner()) return;
+
+  let orig = currentTeam;
+  do {
+    currentTeam = (currentTeam + 1) % 5;
+  } while (eliminated[currentTeam] && currentTeam !== orig);
+
+  timeLeft = 20;
+  updateTime();
+  document.getElementById("showTime").classList.remove("warn");
+  addLog(`👉 当前轮到：第${currentTeam+1}组`, "normal");
+  refreshThemeTip();
+}
+
+function toggleThemeTip() {
+  tipVisible = !tipVisible;
+  refreshThemeTip();
+}
+
+function refreshThemeTip() {
+  let tipBox = document.getElementById("themeTip");
+  if (!tipVisible) {
+    tipBox.innerText = "🔒 主题单词表已隐藏";
+    tipBox.style.background = "#fef2f2";
+    tipBox.style.color = "#991b1b";
+    return;
+  }
+
+  if (gameMode === 1) {
+    let list = wordBank.filter(w => w.startsWith(currentLetter)).slice(0, 40);
+    tipBox.innerText = `📖 以「${currentLetter}」开头单词：` + list.join(", ");
+  }
+  else if (gameMode === 2 && currentTheme && themeWords[currentTheme]) {
+    tipBox.innerText = `📖 ${currentTheme} 主题词：` + themeWords[currentTheme].join(", ");
+  }
+  else if (gameMode === 3 && lastWordEnd) {
+    let list = wordBank.filter(w => w.startsWith(lastWordEnd)).slice(0, 40);
+    tipBox.innerText = `📖 可接「${lastWordEnd}」开头：` + list.join(", ");
+  }
+  else {
+    tipBox.innerText = "主题提示词会在这里显示";
+  }
+  tipBox.style.background = "#e0f2fe";
+  tipBox.style.color = "#0c4a6e";
+}
+
+function playSound(type) {
+  try {
+    let a = new Audio();
+    if (type === "tick") a.src = "https://qiniu.cdn.learnscript.cn/sound/count.mp3";
+    if (type === "right") a.src = "https://qiniu.cdn.learnscript.cn/sound/right.mp3";
+    if (type === "wrong") a.src = "https://qiniu.cdn.learnscript.cn/sound/wrong.mp3";
+    if (type === "timeout") a.src = "https://qiniu.cdn.learnscript.cn/sound/timeout.mp3";
+    a.volume = 0.4;
+    a.play().catch(()=>{});
+  } catch(e){}
+}
+
+document.getElementById("m1").onclick = ()=>startMode(1);
+document.getElementById("m2").onclick = ()=>startMode(2);
+document.getElementById("m3").onclick = ()=>startMode(3);
+document.getElementById("m4").onclick = ()=>startMode(4);
+
+function startMode(m) {
+  gameMode = m;
+  usedWords.clear();
+  currentTeam = 0;
+  lastWordEnd = '';
+  isPaused = false;
+  hasStarted = false;
+  timeLeft = 20;
+  clearInterval(timer);
+  eliminated = [false,false,false,false,false]; // 重置淘汰
+
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.mode-btn')[m-1].classList.add('active');
+
+  if(m===1){
+    currentLetter = letters[Math.floor(Math.random()*letters.length)];
+    setTopic(`字母飞花令：以【${currentLetter.toUpperCase()}】开头`);
+  }else if(m===2){
+    currentTheme = themes[Math.floor(Math.random()*themes.length)];
+    setTopic(`主题飞花令：主题【${currentTheme}】`);
+  }else if(m===3){
+    let rw = wordBank[Math.floor(Math.random()*wordBank.length)];
+    lastWordEnd = rw.slice(-1);
+    setTopic(`尾首接龙：起始词「${rw}」 → 接【${lastWordEnd}】`);
+  }else if(m===4){
+    setTopic("快速查词模式：输入2个字母查单词");
+  }
+
+  refreshThemeTip();
+  refreshTeamStatus();
+  updateTime();
+}
+
+function startGame() {
+  if (gameMode === 0) { addLog("⚠ 请先选游戏模式！", "normal"); return; }
+  if (hasStarted) return;
+  hasStarted = true;
+  isPaused = false;
+  timeLeft = 20;
+  startTimer();
+  addLog("▶ 游戏开始！淘汰赛正式启动", "normal");
+}
+
+function setTopic(text) {
+  document.getElementById("showTopic").innerText = text;
+}
+
+function startTimer() {
+  clearInterval(timer);
+  updateTime();
+  timer = setInterval(()=>{
+    if (isPaused || !hasStarted) return;
+    timeLeft--;
+    updateTime();
+
+    let t = document.getElementById("showTime");
+    if (timeLeft <= 3 && timeLeft > 0) {
+      t.classList.add("warn");
+      playSound("tick");
+    } else {
+      t.classList.remove("warn");
+    }
+
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      t.classList.remove("warn");
+      playSound("timeout");
+      addLog(`⏰ 第${currentTeam+1}组 超时！`, "wrong");
+      eliminateCurrentTeam();
+    }
+  }, 1000);
+}
+
+function updateTime() {
+  document.getElementById("showTime").innerText = `倒计时：${timeLeft}`;
+}
+
+function pauseTimer() { isPaused = true; addLog("⏸ 已暂停", "normal"); }
+function resumeTimer() { isPaused = false; addLog("▶ 继续游戏", "normal"); }
+
+function resetGame() {
+  clearInterval(timer);
+  scores = [0,0,0,0,0];
+  currentTeam = 0;
+  usedWords.clear();
+  gameMode = 0;
+  isPaused = false;
+  hasStarted = false;
+  timeLeft = 20;
+  lastWordEnd = "";
+  currentLetter = "";
+  currentTheme = "";
+  tipVisible = true;
+  eliminated = [false,false,false,false,false];
+
+  document.getElementById("showTopic").innerText = "请选择游戏模式";
+  document.getElementById("showTime").innerText = "倒计时：20";
+  document.getElementById("showTime").classList.remove("warn");
+  document.getElementById("inputWord").value = "";
+  document.getElementById("searchInput").value = "";
+  document.getElementById("wordResult").innerText = "单词列表将显示在这里";
+  document.getElementById("log").innerHTML = "";
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  refreshThemeTip();
+  refreshTeamStatus();
+  refreshScores();
+  addLog("🔄 游戏已全部重置", "normal");
+}
+
+function searchWords() {
+  let s = document.getElementById("searchInput").value.trim().toLowerCase();
+  if (s.length !== 2) {
+    document.getElementById("wordResult").innerText = "⚠ 请输入2个字母";
+    return;
+  }
+  let list = wordBank.filter(w => w.includes(s)).slice(0, 50);
+  document.getElementById("wordResult").innerText = list.length ? list.join(", ") : "无匹配单词";
+}
+
+function submitWord() {
+  if (!hasStarted || isPaused || gameMode === 0) return;
+  if (eliminated[currentTeam]) return;
+
+  let w = document.getElementById("inputWord").value.trim().toLowerCase();
+  if (!w) return;
+
+  if (usedWords.has(w)) {
+    playSound("wrong");
+    addLog(`❌ ${w} 已用过！`, "wrong");
+    return;
+  }
+
+  let ok = false;
+  if (gameMode === 1) ok = w.startsWith(currentLetter);
+  else if (gameMode === 2) ok = true;
+  else if (gameMode === 3) ok = !lastWordEnd || w.startsWith(lastWordEnd);
+  else ok = true;
+
+  if (!ok) {
+    playSound("wrong");
+    addLog(`❌ ${w} 不符合规则！`, "wrong");
+    return;
+  }
+
+  playSound("right");
+  usedWords.add(w);
+  scores[currentTeam]++;
+  refreshScores();
+  addLog(`✅ 第${currentTeam+1}组：${w}`, "right");
+
+  if (gameMode === 3) {
+    lastWordEnd = w.slice(-1);
+    setTopic(`尾首接龙：上一词「${w}」 → 接【${lastWordEnd}】`);
+  }
+
+  document.getElementById("inputWord").value = "";
+  nextTeam();
+}
+
+function refreshScores() {
+  for (let i=0; i<5; i++) {
+    document.getElementById(`score${i+1}`).innerText = scores[i];
+  }
+}
+
+function addLog(text, cls) {
+  let logBox = document.getElementById("log");
+  let d = document.createElement("div");
+  d.style.margin = "4px 0";
+  if (cls === "win") {
+    d.className = "log-win";
+  } else if (cls === "right") {
+    d.className = "log-right";
+  } else if (cls === "wrong") {
+    d.className = "log-wrong";
+  } else {
+    d.className = "log-normal";
+  }
+  d.innerText = text;
+  logBox.appendChild(d);
+  logBox.scrollTop = logBox.scrollHeight;
+}
+</script>
+</body>
+</html>

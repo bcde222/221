@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>教师端</title>
+<style>
+*{box-sizing:border-box;font-family:Microsoft YaHei}
+body{background:#1a1a2e;color:#fff;padding:20px}
+.container{max-width:900px;margin:0 auto}
+.card{background:#27293d;padding:24px;border-radius:12px;margin-bottom:20px}
+button{padding:14px 24px;font-size:16px;margin:8px;background:#4a6cf7;color:white;border:none;border-radius:8px}
+.red{background:#e53935}
+select{padding:12px;font-size:16px}
+#question{font-size:32px;font-weight:bold;margin:20px 0}
+#status{font-size:26px;margin:10px 0}
+#answer{font-size:28px;color:#ffab00}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>英语抢答 - 教师端</h1>
+<div class="card">
+题型：
+<select id="mode">
+  <option value="en2cn">英译汉</option>
+  <option value="cn2en">汉译英</option>
+  <option value="fill">单词挖空填空</option>
+  <option value="scramble">乱序重组</option>
+</select>
+<button onclick="nextQuestion()">下一题</button>
+<button onclick="resetRound()" class="red">重置本轮</button>
+</div>
+<div class="card">
+<div id="question">点击下一题开始</div>
+<div id="status">等待抢答...</div>
+<div id="answer"></div>
+</div>
+</div>
+
+<script>
+const wordList = [
+{en:"employee",cn:"雇员,员工"},{en:"social",cn:"社会的"},{en:"reputation",cn:"声誉"},
+{en:"behavior",cn:"行为"},{en:"analyze",cn:"分析"},{en:"comfortable",cn:"舒适的"},
+{en:"treatment",cn:"治疗"},{en:"security",cn:"安全"},{en:"professional",cn:"专业的"},
+{en:"graduation",cn:"毕业"},{en:"tanker",cn:"油船"},{en:"submarine",cn:"潜艇"},
+{en:"welding",cn:"焊接"},{en:"container",cn:"集装箱"}
+];
+
+let currentWord = null;
+let correctPart = ""; 
+
+// 随机打乱数组
+function shuffle(array) {
+  return array.sort(() => Math.random() - 0.5);
+}
+
+// 把单词字母打乱
+function scrambleWord(word) {
+  let arr = word.split('');
+  // 确保打乱后的单词和原单词不一样
+  while(arr.join('') === word) {
+    arr = shuffle(arr);
+  }
+  return arr.join('');
+}
+
+function nextQuestion(){
+  currentWord = wordList[Math.floor(Math.random()*wordList.length)];
+  const mode = document.getElementById("mode").value;
+  let show = "";
+  correctPart = "";
+  let options = [];
+
+  if(mode==="en2cn") {
+    show = currentWord.en;
+    correctPart = currentWord.cn;
+    let wrongOptions = wordList.filter(w => w.en !== currentWord.en)
+                               .sort(() => 0.5 - Math.random())
+                               .slice(0, 3)
+                               .map(w => w.cn);
+    options = shuffle([currentWord.cn, ...wrongOptions]);
+  } else if(mode==="cn2en") {
+    show = currentWord.cn;
+    correctPart = currentWord.en;
+    let wrongOptions = wordList.filter(w => w.cn !== currentWord.cn)
+                               .sort(() => 0.5 - Math.random())
+                               .slice(0, 3)
+                               .map(w => w.en);
+    options = shuffle([currentWord.en, ...wrongOptions]);
+  } else if(mode==="fill") {
+    let mid = Math.floor(currentWord.en.length/2);
+    correctPart = currentWord.en.substr(mid,3);
+    show = currentWord.en.substr(0,mid)+"___"+currentWord.en.substr(mid+3);
+    options = [
+      correctPart,
+      correctPart[0]+correctPart[1]+correctPart[1],
+      correctPart[0]+correctPart[2]+correctPart[2],
+      correctPart[1]+correctPart[1]+correctPart[2]
+    ];
+  } else if(mode==="scramble") {
+    // 乱序重组模式：显示打乱的字母，让学生选正确的单词
+    show = scrambleWord(currentWord.en) + " (重组单词)";
+    correctPart = currentWord.en; // 正确答案就是原单词
+    // 生成3个干扰项（从词库里随机找3个别的单词）
+    let wrongOptions = wordList.filter(w => w.en !== currentWord.en)
+                               .sort(() => 0.5 - Math.random())
+                               .slice(0, 3)
+                               .map(w => w.en);
+    options = shuffle([currentWord.en, ...wrongOptions]);
+  }
+
+  document.getElementById("question").innerText = show;
+  document.getElementById("status").innerText = "等待抢答...";
+  document.getElementById("answer").innerText = "";
+
+  localStorage.setItem("mode", mode);
+  localStorage.setItem("q", show);
+  localStorage.setItem("correctPart", correctPart);
+  localStorage.setItem("options", JSON.stringify(options));
+  localStorage.setItem("answer", currentWord.en);
+  localStorage.setItem("lock", "0");
+  localStorage.setItem("raced", "0");
+  localStorage.setItem("user", "");
+  localStorage.setItem("result", "");
+}
+
+function resetRound(){
+  localStorage.setItem("lock", "0");
+  localStorage.setItem("raced", "0");
+  localStorage.setItem("user", "");
+  localStorage.setItem("result", "");
+  document.getElementById("status").innerText = "已重置，可抢答";
+  document.getElementById("answer").innerText = "";
+}
+
+setInterval(()=>{
+  let user = localStorage.getItem("user");
+  let res = localStorage.getItem("result");
+  let raced = localStorage.getItem("raced");
+  if(raced==="1" && user && !res) document.getElementById("status").innerText = `🏆 ${user} 抢到了！请答题...`;
+  if(res){
+    let msg = res==="correct" ? "✅ 回答正确" : "❌ 回答错误";
+    document.getElementById("status").innerText = `🏆 ${user} ${msg}`;
+    document.getElementById("answer").innerText = "正确答案："+localStorage.getItem("answer");
+  }
+}, 500);
+</script>
+</body>
+</html>
